@@ -1,0 +1,507 @@
+{
+  "name": "telegram bot",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Telegram Vocabulary Assistant — n8n Workflow Documentation\n\n##  Overview\n**Workflow Name:** Telegram Vocabulary Assistant  \n**Purpose:** Automates a Telegram bot that receives a message from the user (usually a word), retrieves AI-generated definitions and pronunciation using APIs, and responds with text and audio messages. It also logs the conversation in Google Sheets.\n",
+        "height": 256,
+        "width": 688
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -352,
+        -400
+      ],
+      "typeVersion": 1,
+      "id": "7a46edba-f22b-40f0-bf04-a41f729bde40",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "e5193c3c-9847-4842-8267-88fbe83bcb2b",
+      "name": "Telegram Incoming Message",
+      "webhookId": "db163d87-8e61-4758-afd3-ebf0299f7636",
+      "credentials": {
+        "telegramApi": {
+          "id": "3W2JCRAmi62gj3XY",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f70181c-1c85-41fc-a934-b0163660f7bf",
+              "leftValue": "={{ $json.message.text }}",
+              "rightValue": "=^[a-zA-Z]{2,40} ?[a-zA-Z]*$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        272,
+        0
+      ],
+      "id": "5c2d8169-ad1f-47f1-a47b-3f03bbce765a",
+      "name": "Check Message Validity"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.message.chat.id }}",
+        "text": "📚 Detected multiple words.\nI can help you with *one word per message*.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        224
+      ],
+      "id": "8fa7f0f2-392c-4c8a-a6c0-eee03afb61da",
+      "name": "Invalid Input Reply",
+      "webhookId": "7ab43b23-c55e-4de4-9614-c2431cf85c9e",
+      "credentials": {
+        "telegramApi": {
+          "id": "3W2JCRAmi62gj3XY",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c6fa5aec-9a13-4101-9be1-efe767388d9d",
+              "name": "message",
+              "value": "={{ $json.choices[0].message.content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        -384
+      ],
+      "id": "4de9642f-08e4-48fc-94b0-a97bbcc31129",
+      "name": "Clean Groq Response"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Incoming Message').item.json.message.chat.id }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1456,
+        -384
+      ],
+      "id": "b8665015-6de4-4040-af36-e02436c59181",
+      "name": "Send Definition",
+      "webhookId": "7ab43b23-c55e-4de4-9614-c2431cf85c9e",
+      "credentials": {
+        "telegramApi": {
+          "id": "3W2JCRAmi62gj3XY",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Incoming Message').item.json.message.chat.id }}",
+        "text": "=example: {{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        992,
+        -176
+      ],
+      "id": "4e760b40-0978-42ac-a3ab-9e314c5d6cc4",
+      "name": "Send Example Sentence",
+      "webhookId": "7ab43b23-c55e-4de4-9614-c2431cf85c9e",
+      "credentials": {
+        "telegramApi": {
+          "id": "3W2JCRAmi62gj3XY",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n         \"messages\": [\n           {\n             \"role\": \"user\",\n             \"content\": \"the word is '{{ $json.Word }}' give me the meaning of this word in a short way and your explaination must be simple\"\n           }\n         ],\n         \"model\": \"openai/gpt-oss-120b\",\n         \"temperature\": 1,\n         \"max_completion_tokens\": 8192,\n         \"top_p\": 1,\n         \"reasoning_effort\": \"medium\",\n         \"stop\": null\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        976,
+        -384
+      ],
+      "id": "21095f0a-e552-4499-a3d9-cb89c63a311e",
+      "name": "Generate Definition (Groq API)",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "cHV1E4RxkjfiPCnV",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c6fa5aec-9a13-4101-9be1-efe767388d9d",
+              "name": "message",
+              "value": "={{ $json.choices[0].message.content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        800,
+        -16
+      ],
+      "id": "6d61c20d-b00d-4ce8-8d78-c23e8c1ca9de",
+      "name": "Format Audio Data"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=AIzaSyDkxwUX1AXSlHk3i4CnrnVjkllb23aiyFo",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [\n    {\n      \"role\": \"user\",\n      \"parts\": [\n        { \"text\": \"{{ $json.message }}\" }\n      ]\n    }\n  ],\n  \"generationConfig\": {\n    \"responseModalities\": [\"AUDIO\"],\n    \"speechConfig\": {\n      \"voiceConfig\": {\n        \"prebuiltVoiceConfig\": {\n          \"voiceName\": \"alnilam\"\n        }\n      }\n    }\n  }\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        992,
+        -16
+      ],
+      "id": "a4af63da-2e18-41be-982f-fdfc71c099b7",
+      "name": "Generate Audio (Gemini API)"
+    },
+    {
+      "parameters": {
+        "jsCode": "const audioBase64 = $json.candidates[0].content.parts[0].inlineData.data;\nconst pcm = Buffer.from(audioBase64, \"base64\");\n\n// Create minimal WAV header (so Telegram can play it)\nfunction pcmToWav(pcmData, sampleRate = 24000) {\n  const header = Buffer.alloc(44);\n  const dataSize = pcmData.length;\n\n  header.write('RIFF', 0);\n  header.writeUInt32LE(36 + dataSize, 4);\n  header.write('WAVE', 8);\n  header.write('fmt ', 12);\n  header.writeUInt32LE(16, 16);\n  header.writeUInt16LE(1, 20); // PCM\n  header.writeUInt16LE(1, 22); // Mono\n  header.writeUInt32LE(sampleRate, 24);\n  header.writeUInt32LE(sampleRate * 2, 28);\n  header.writeUInt16LE(2, 32);\n  header.writeUInt16LE(16, 34);\n  header.write('data', 36);\n  header.writeUInt32LE(dataSize, 40);\n\n  return Buffer.concat([header, pcmData]);\n}\n\nconst wav = pcmToWav(pcm);\n\nreturn [\n  {\n    binary: {\n      data: {\n        data: wav,\n        mimeType: \"audio/wav\",\n        fileName: \"speech.wav\"\n      }\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1216,
+        -16
+      ],
+      "id": "cc8c7bca-4fe8-43c6-8df4-9c7f192e4e58",
+      "name": "Process Audio File"
+    },
+    {
+      "parameters": {
+        "operation": "sendAudio",
+        "chatId": "={{ $('Telegram Incoming Message').item.json.message.chat.id }}",
+        "binaryData": true,
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1472,
+        -16
+      ],
+      "id": "c4854d7f-01aa-4e25-8ceb-d4b5e207c12c",
+      "name": "Send Pronunciation",
+      "webhookId": "7af0cea6-b2e3-4263-8087-2d0dadd7b181",
+      "credentials": {
+        "telegramApi": {
+          "id": "3W2JCRAmi62gj3XY",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1xR5KeePXoKde7RU3u3F1klPhRODiKx5pGMxEeWVJfbo",
+          "mode": "list",
+          "cachedResultName": "New english words",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1xR5KeePXoKde7RU3u3F1klPhRODiKx5pGMxEeWVJfbo/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1xR5KeePXoKde7RU3u3F1klPhRODiKx5pGMxEeWVJfbo/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Word": "={{ $json.message.text.toLowerCase() }}",
+            "Date": "={{ $today }}"
+          },
+          "matchingColumns": [
+            "Word"
+          ],
+          "schema": [
+            {
+              "id": "Word",
+              "displayName": "Word",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        608,
+        -384
+      ],
+      "id": "c5f005cd-95f3-4d62-bac6-89a224e5bd88",
+      "name": "Save to Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "W5Ywg1f7SY2INviU",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n         \"messages\": [\n           {\n             \"role\": \"user\",\n             \"content\": \"the word is '{{ $('Check Message Validity').item.json.message.text }}' give me an example of using this word in the response give me only the example with out using single or double quotation\"\n           }\n         ],\n         \"model\": \"openai/gpt-oss-120b\",\n         \"temperature\": 1,\n         \"max_completion_tokens\": 8192,\n         \"top_p\": 1,\n         \"reasoning_effort\": \"medium\",\n         \"stop\": null\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        560,
+        -16
+      ],
+      "id": "3072b7c1-f441-4b91-98e3-63cffc4e3720",
+      "name": "Prepare The Example",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "cHV1E4RxkjfiPCnV",
+          "name": "Bearer Auth account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Incoming Message": {
+      "main": [
+        [
+          {
+            "node": "Check Message Validity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Message Validity": {
+      "main": [
+        [
+          {
+            "node": "Prepare The Example",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Save to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid Input Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean Groq Response": {
+      "main": [
+        [
+          {
+            "node": "Send Definition",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Definition": {
+      "main": [
+        []
+      ]
+    },
+    "Send Example Sentence": {
+      "main": [
+        []
+      ]
+    },
+    "Generate Definition (Groq API)": {
+      "main": [
+        [
+          {
+            "node": "Clean Groq Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Audio Data": {
+      "main": [
+        [
+          {
+            "node": "Generate Audio (Gemini API)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Example Sentence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Audio (Gemini API)": {
+      "main": [
+        [
+          {
+            "node": "Process Audio File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Audio File": {
+      "main": [
+        [
+          {
+            "node": "Send Pronunciation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Generate Definition (Groq API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare The Example": {
+      "main": [
+        [
+          {
+            "node": "Format Audio Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "e44cada5-7b8d-497e-a690-968ce000b087",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "11d1135cad117bf33bee9e47cc61a6409b5edf576c6bfe8482a3f6eebf43f71c"
+  },
+  "id": "JRIooNbToKEseNfM",
+  "tags": []
+}
